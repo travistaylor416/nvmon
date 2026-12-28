@@ -44,8 +44,15 @@ The commands that need sudo are `ethtool -m`, `ipmitool lan print`, `l1-show` an
 for the monitoring account looks like this (adjust paths for your distribution):
 
 ```
-nvmon ALL=(root) NOPASSWD: /usr/sbin/ethtool -m *, /usr/bin/ipmitool lan print *, /usr/bin/mlxlink *
+# Ubuntu / DGX OS
+nvmon ALL=(root) NOPASSWD: /usr/sbin/ethtool -m *, /usr/bin/ipmitool lan print *, /usr/bin/mlxlink -d * -p * -m -c -e
+# Cumulus Linux
+nvmon ALL=(root) NOPASSWD: /usr/sbin/ethtool -m *, /usr/cumulus/bin/l1-show *
 ```
+
+nvmon runs each program directly (`sudo -n ethtool -m <port>`), never through a root shell, so these entries match.
+Check the paths with `command -v` on each OS. A `*` in sudoers matches any text, spaces included, so treat this as
+limiting which programs can run, not as strict control over their arguments.
 
 If you'd rather grant no sudo at all, remove the `sudo:` entries from the command lists in `nvmon.toml`. You lose module DOM and
 BMC LAN readback.
@@ -65,7 +72,7 @@ before they go into any command (`nvmon/ssh.py: safe_token`). Hostnames are quot
 
 ## Hardening recommendations
 
-1. Set `ssh.host_key_policy = "reject"` and pre-populate `known_hosts`. This is the example config's default.
+1. Set `ssh.host_key_policy = "reject"` and pre-populate `known_hosts`. This is the default.
 2. Keep the exporter on `127.0.0.1`, or set `NVMON_EXPORTER_TOKEN` and firewall the port. The token is checked with a
    constant-time compare.
 3. Run as a dedicated unprivileged user. The provided [systemd unit](deploy/systemd/nvmon-exporter.service) uses

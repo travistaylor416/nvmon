@@ -56,7 +56,7 @@ class SSHSession:
         self.client.load_system_host_keys()
         if self.s.ssh.known_hosts:
             self.client.load_host_keys(self.s.ssh.known_hosts)
-        self.client.set_missing_host_key_policy(policies.get(self.s.ssh.host_key_policy, paramiko.WarningPolicy)())
+        self.client.set_missing_host_key_policy(policies.get(self.s.ssh.host_key_policy, paramiko.RejectPolicy)())
         t = self.s.ssh.timeout
         self.client.connect(
             hostname=self.host, port=self.s.ssh.port, username=self.username, password=self.password,
@@ -81,10 +81,14 @@ class SSHSession:
         return CmdResult(command, rc, out, err)
 
     def sudo(self, command, timeout=None):
-        inner = shlex.quote(command)
-        if self.password:
-            return self.run(f"sudo -S -p '' sh -c {inner}", timeout, _stdin_data=self.password + "\n")
-        return self.run(f"sudo -n sh -c {inner}", timeout)
+        return self.run(self._sudo_prefix() + command, timeout, _stdin_data=self._sudo_stdin(1))
+
+    def _sudo_prefix(self):
+        """Run the binary itself, never `sudo sh -c`, so a least-privilege sudoers entry can match it."""
+        return "sudo -S -p '' " if self.password else "sudo -n "
+
+    def _sudo_stdin(self, count):
+        return (self.password + "\n") * count if self.password else None
 
     def run_any(self, command, timeout=None):
         """Config-style command: a 'sudo:' prefix means run through sudo."""
@@ -104,8 +108,11 @@ class SSHSession:
         for is_sudo, items in groups.items():
             if not items:
                 continue
-            script = "; ".join(f"echo '{MARK} {n}'; {cmd} 2>&1; echo \"{MARK} rc $?\"" for n, (_, cmd) in enumerate(items))
-            res = self.sudo(script, timeout) if is_sudo else self.run(f"sh -c {shlex.quote(script)}", timeout)
+            prefix = self._sudo_prefix() if is_sudo else ""
+            script = "; ".join(f"echo '{MARK} {n}'; {prefix}{cmd} 2>&1; echo \"{MARK} rc $?\""
+                               for n, (_, cmd) in enumerate(items))
+            res = self.run(f"sh -c {shlex.quote(script)}", timeout,
+                           _stdin_data=self._sudo_stdin(len(items)) if is_sudo else None)
             parsed = parse_batch(res.stdout, len(items))
             for n, (i, cmd) in enumerate(items):
                 if parsed[n] is None:

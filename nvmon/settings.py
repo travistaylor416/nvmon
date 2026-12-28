@@ -62,7 +62,7 @@ class SSH:
     timeout: int = 10
     command_timeout: int = 60
     key_file: str = ""
-    host_key_policy: str = "warn"       # auto | warn | reject   (use reject in production)
+    host_key_policy: str = "reject"     # reject | warn | auto   (reject = host must be in known_hosts)
     known_hosts: str = ""               # extra known_hosts file to load
     username_ubuntu: str = "ubuntu"
     username_nvos: str = "admin"
@@ -85,7 +85,7 @@ class Checks:
 class Switch:
     nvos_port_regex: str = r"^sw\d+p\d+(s\d+)?$"
     cumulus_port_regex: str = r"^swp\d+(s\d+)?$"
-    # "sudo:" prefix = run through sudo.  {port} is substituted.
+    # "sudo:" prefix = run through sudo (one program per entry, no pipes).  {port} is substituted.
     nvos_diag_commands: list = field(default_factory=lambda: [
         "nv show interface {port}",
         "nv show interface {port} link",

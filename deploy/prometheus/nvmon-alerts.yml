@@ -9,23 +9,31 @@ groups:
           summary: "nvmon cannot collect from {{ $labels.device }}"
 
       - alert: NvmonLinkFault
-        expr: nvmon_link_fault_info == 2
+        expr: nvmon_link_status == 2
         for: 5m
         labels: {severity: critical}
         annotations:
           summary: "Link fault {{ $labels.link }}"
-          description: "Suspected {{ $labels.component }} - {{ $labels.location }}. {{ $labels.summary }}"
+          description: >-
+            {{ with printf "nvmon_link_fault_info{link='%s'}" $labels.link | query }}Suspected {{ . | first | label "location" }}. {{ . | first | label "action" }}{{ end }}
 
       - alert: NvmonLinkDegraded
-        expr: nvmon_link_fault_info == 1
+        expr: nvmon_link_status == 1
         for: 15m
         labels: {severity: warning}
         annotations:
           summary: "Link degraded {{ $labels.link }}"
-          description: "Suspected {{ $labels.component }} - {{ $labels.location }}. {{ $labels.summary }}"
+          description: >-
+            {{ with printf "nvmon_link_fault_info{link='%s'}" $labels.link | query }}Suspected {{ . | first | label "location" }}. {{ . | first | label "action" }}{{ end }}
 
       - alert: NvmonPortRxErrors
-        expr: rate(nvmon_port_crc_errors_total[10m]) + rate(nvmon_port_symbol_errors_total[10m]) > 0.1
+        # "or", not "+": each port type reports a different subset of these counters, and adding a
+        # missing one gives no result at all.
+        expr: |
+          rate(nvmon_port_crc_errors_total[10m]) > 0.1
+            or rate(nvmon_port_symbol_errors_total[10m]) > 0.1
+            or rate(nvmon_port_rx_errors_total[10m]) > 0.1
+            or rate(nvmon_port_fec_uncorrectable_total[10m]) > 0.1
         for: 10m
         labels: {severity: warning}
         annotations:

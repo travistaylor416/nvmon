@@ -63,7 +63,9 @@ def run_cycle(devices, links, s, state, cycle, jira_cb=None):
     for line in prometheus.deliver(text, s):
         log.info(line)
     if jira_cb:
-        jira_cb(state.reports if cycle % max(1, p.health_check_every) == 0 else [], results)
+        # Always send the latest health checks. Leaving them out between check cycles made the set of
+        # findings look different every time, so Jira got a "findings changed" comment for no reason.
+        jira_cb(state.reports, results)
     log.info("cycle %d: %d devices, %d ports, %d links in %.1fs", cycle, len(devices), len(samples),
              len(results), time.time() - started)
     return results

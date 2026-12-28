@@ -1,0 +1,32 @@
+# promtool test rules nvmon-alerts.test.yml
+rule_files: [nvmon-alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: a lasting link fault fires after 5 minutes and names the location
+    interval: 1m
+    input_series:
+      - series: 'nvmon_link_status{link="a:1<->b:2"}'
+        values: "2x10"
+      - series: 'nvmon_link_fault_info{link="a:1<->b:2",location="transceiver at a:1",action="Reseat it."}'
+        values: "2x10"
+    alert_rule_test:
+      - {eval_time: 4m, alertname: NvmonLinkFault, exp_alerts: []}
+      - eval_time: 6m
+        alertname: NvmonLinkFault
+        exp_alerts:
+          - exp_labels: {severity: critical, link: "a:1<->b:2"}
+            exp_annotations:
+              summary: "Link fault a:1<->b:2"
+              description: "Suspected transceiver at a:1. Reseat it."
+
+  - name: receive errors fire on a port that only reports symbol errors
+    interval: 1m
+    input_series:
+      - series: 'nvmon_port_symbol_errors_total{device="dgx1",port="mlx5_0/1"}'
+        values: "0+60x30"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: NvmonPortRxErrors
+        exp_alerts:
+          - exp_labels: {severity: warning, device: dgx1, port: "mlx5_0/1"}
+            exp_annotations: {summary: "Rx errors on dgx1 mlx5_0/1"}

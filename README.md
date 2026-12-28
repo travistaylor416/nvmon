@@ -1,4 +1,7 @@
-# nvmon: NVIDIA fabric health, telemetry and fault isolation (v2.0.0)
+# nvmon: NVIDIA fabric health, telemetry and fault isolation (v2.1.0)
+
+> A personal project. Not affiliated with or endorsed by NVIDIA. It has **not been tested on real hardware yet**;
+> see [Before you trust it](#before-you-trust-it-verify-on-real-hardware).
 
 nvmon checks NVIDIA servers and switches over SSH and reports the results three ways:
 
@@ -13,8 +16,7 @@ nvmon checks NVIDIA servers and switches over SSH and reports the results three 
 | **NVOS** | Quantum IB switches | OS version, `nv show interface`, diag on down ports | `nv show interface <p> counters/transceiver` |
 | **Cumulus Linux** | Spectrum Ethernet switches | OS version, `nv show interface`, diag on down ports | `ethtool -S/-m`, `l1-show` |
 
-Every endpoint, threshold, command and credential is a setting, so you can publish the repo on GitHub and drop it into a
-corporate workflow by editing config only. See [SECURITY.md](SECURITY.md) for the security review.
+Every endpoint, threshold and command is a setting, and secrets come only from environment variables. See [SECURITY.md](SECURITY.md) for the security review.
 
 ## Layout
 
@@ -49,16 +51,20 @@ python -m pip install -r requirements.txt
 ```
 
 ```bash
-copy nvmon.example.toml nvmon.toml
+cp nvmon.example.toml nvmon.toml
 ```
 
 ```bash
-copy inventory.example.csv inventory.csv
+cp inventory.example.csv inventory.csv
 ```
 
 ```bash
-copy links.example.csv links.csv
+cp links.example.csv links.csv
 ```
+
+On Windows, use `copy` instead of `cp`.
+
+nvmon refuses SSH hosts that aren't in `known_hosts`. Connect to each device once with `ssh`, verify its key, and accept it.
 
 Edit the three files. Then provide secrets as environment variables (see [.env.example](.env.example)), SSH keys, or `--ask-pass`.
 `nvmon.toml`, `inventory.csv`, `links.csv` and `.env` are git-ignored.
@@ -118,6 +124,14 @@ HCA port (`mlx5_0/1`). For each cable, nvmon compares the two ends:
 | Errors one direction on copper/DAC | **cable** first, then either port |
 | IB logical state Init/Armed | **Subnet Manager**, not physical |
 
+Example verdict for a fiber losing light, from sample data:
+
+```text
+FAIL  cable/fiber between sw:swp1 and srv:ens1
+      Rx power low at srv:ens1 (-31.00 dBm) while sw:swp1 Tx is normal (0.00 dBm)
+      - light is lost in the fiber/connectors
+```
+
 Power thresholds come from the transceiver's own alarm/warning thresholds when it reports them. Otherwise nvmon falls back
 to `[thresholds]`. Ports that aren't in `links.csv` still get a single-ended verdict, such as "cable or far end".
 
@@ -141,7 +155,7 @@ Main metrics, using the default `nvmon_` prefix:
 | `nvmon_port_oper_up` / `nvmon_port_admin_up` | 1 up, 0.5 IB Init, 0 down |
 | `nvmon_link_status{link}` | 0 ok, 1 warn, 2 fault |
 | `nvmon_link_fault_component{link,component}` | one-hot verdict |
-| `nvmon_link_fault_info{link,component,location,summary}` | readable verdict for tables and alerts |
+| `nvmon_link_fault_info{link,component,location,action}` | readable verdict for tables and alerts |
 | `nvmon_check_status{device,check}` | health check result |
 | `nvmon_up{device}` | 1 if SSH collection worked |
 
@@ -185,4 +199,8 @@ On a lab switch or server:
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the tests on Python 3.11 to 3.13 and checks that the dashboard JSON is up to date.
+GitHub Actions (`.github/workflows/ci.yml`) runs the tests on Python 3.11 to 3.13 and checks that the dashboard JSON is up to date. It also tests the Prometheus alert rules with `promtool`.
+
+## License
+
+[MIT](LICENSE)

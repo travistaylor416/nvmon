@@ -14,8 +14,8 @@ jobs:
       matrix:
         python-version: ["3.11", "3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install
@@ -28,3 +28,12 @@ jobs:
         run: |
           python deploy/grafana/build_dashboard.py --out /tmp/dash.json
           diff -u deploy/grafana/nvmon-dashboard.json /tmp/dash.json
+
+  alerts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check and test the Prometheus alert rules
+        run: |
+          docker run --rm -v "$PWD/deploy/prometheus:/rules:ro" -w /rules --entrypoint promtool \
+            prom/prometheus:latest test rules nvmon-alerts.test.yml

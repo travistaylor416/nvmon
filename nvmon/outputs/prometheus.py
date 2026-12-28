@@ -132,8 +132,10 @@ def build(samples=None, link_results=None, device_status=None, reports=None, pre
                     "1 for the component nvmon believes is at fault on this link (one-hot)",
                     {**base, "component": comp}, 1 if lr.component == comp else 0)
         if lr.status in ("WARN", "FAIL"):
+            # Labels must stay the same while a fault lasts. Live readings (dBm, error counts) would start a
+            # new series every cycle and reset the alert's "for:" timer; they belong in reports and tickets.
             reg.add("link_fault_info", "gauge", "Human-readable fault location (value = status)",
-                    {**base, "component": lr.component, "location": lr.location, "summary": lr.summary[:200]},
+                    {**base, "component": lr.component, "location": lr.location, "action": lr.action},
                     STATUS_VALUE.get(lr.status, 0))
 
     for rep in reports or []:
