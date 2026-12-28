@@ -3,7 +3,7 @@
 > A personal project, written from public NVIDIA documentation. Not affiliated with or endorsed by NVIDIA. It has **not been tested on real hardware yet**;
 > see [Before you trust it](#before-you-trust-it-verify-on-real-hardware).
 
-nvmon checks NVIDIA servers and switches over SSH and reports the results three ways:
+nvmon checks NVIDIA servers and switches over SSH and reports the results four ways:
 
 - **Health checks:** DNS, BMC, OS and fabric IPs on servers; port state plus diagnostics on switches.
 - **Port telemetry for Prometheus/Grafana:** error counters, BER and transceiver light levels from **both ends of every cable**.
