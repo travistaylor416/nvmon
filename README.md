@@ -1,6 +1,6 @@
 # nvmon: NVIDIA fabric health, telemetry and fault isolation (v2.1.0)
 
-> A personal project. Not affiliated with or endorsed by NVIDIA. It has **not been tested on real hardware yet**;
+> A personal project, written from public NVIDIA documentation. Not affiliated with or endorsed by NVIDIA. It has **not been tested on real hardware yet**;
 > see [Before you trust it](#before-you-trust-it-verify-on-real-hardware).
 
 nvmon checks NVIDIA servers and switches over SSH and reports the results three ways:
@@ -17,6 +17,20 @@ nvmon checks NVIDIA servers and switches over SSH and reports the results three 
 | **Cumulus Linux** | Spectrum Ethernet switches | OS version, `nv show interface`, diag on down ports | `ethtool -S/-m`, `l1-show` |
 
 Every endpoint, threshold and command is a setting, and secrets come only from environment variables. See [SECURITY.md](SECURITY.md) for the security review.
+
+## How a run works
+
+```mermaid
+flowchart LR
+  C[inventory.csv<br/>links.csv<br/>nvmon.toml] --> S[SSH to each device]
+  S --> P[Parse the output<br/>into common names]
+  P --> I[Compare both ends<br/>of each cable]
+  I --> R[Terminal and<br/>JSON report]
+  I --> M[Prometheus<br/>and Grafana]
+  I --> J[Jira ticket]
+```
+
+nvmon only reads from devices. It never changes their configuration.
 
 ## Layout
 
@@ -183,7 +197,7 @@ Jira is off and in dry-run mode by default. To turn it on:
 
 ## Before you trust it: verify on real hardware
 
-The parsers were written from NVIDIA CLI and driver documentation and are tested against **hand-written sample output**
+The parsers were written from public NVIDIA CLI and driver documentation and are tested against **hand-written sample output**
 (`tests/`), not captures from real devices. Field names in `nv show ... -o json` change between NVOS and Cumulus releases.
 On a lab switch or server:
 
